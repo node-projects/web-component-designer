@@ -1,7 +1,8 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 let browser;
@@ -33,8 +34,8 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
-async function setup(t, reducedMotion = 'reduce') {
-  const page = await browser.newPage({ reducedMotion });
+async function setup(t, reducedMotion = 'reduce', engine = browser, hasTouch = false) {
+  const page = await engine.newPage({ reducedMotion, hasTouch });
   t.after(() => page.close());
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -43,6 +44,46 @@ async function setup(t, reducedMotion = 'reduce') {
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => window.createDesigner());
   return page;
+}
+
+for (const engine of [chromium, webkit]) {
+  test(`${engine.name()}: touchscreen pinch follows its midpoint and keeps zoom positive`,
+    { skip: engine === webkit && !existsSync(webkit.executablePath()) }, async t => {
+      const touchBrowser = engine === chromium ? browser : await engine.launch();
+      try {
+        const page = await setup(t, 'reduce', touchBrowser, true);
+        const result = await page.evaluate(() => {
+          const marker = canvas.rootDesignItem.querySelectorAll('#marker')[0];
+          const overlay = canvas.clickOverlay;
+          canvas.setViewport(1.2, { x: -80, y: -45 });
+          const initialZoom = canvas.zoomFactor;
+          const { x, y } = marker.getBoundingClientRect();
+          const send = (type, points) => {
+            // WebKit's desktop runner cannot construct Touch objects.
+            const event = new Event(type, { cancelable: true });
+            const touches = points.map(([clientX, clientY]) => ({ clientX, clientY, screenX: clientX, screenY: clientY }));
+            Object.defineProperty(event, 'touches', { value: touches });
+            overlay.dispatchEvent(event);
+          };
+          send('touchstart', [[x - 40, y], [x + 40, y]]);
+          send('touchmove', [[x - 60, y + 12], [x + 48, y + 12]]);
+          const painted = marker.getBoundingClientRect();
+          const zoomRatio = canvas.zoomFactor / initialZoom;
+          send('touchmove', [[x - 6, y + 12], [x - 6, y + 12]]);
+          const minimumZoom = canvas.zoomFactor;
+          send('touchcancel', []);
+          send('touchmove', [[x - 40, y], [x + 40, y]]);
+          return { zoomRatio, drift: Math.hypot(painted.x - (x - 6), painted.y - (y + 12)),
+            minimumZoom, afterCancel: canvas.zoomFactor };
+        });
+        assert.ok(Math.abs(result.zoomRatio - 108 / 80) < 0.01);
+        assert.ok(result.drift < 0.1);
+        assert.ok(Number.isFinite(result.minimumZoom) && result.minimumZoom > 0 && result.minimumZoom < 1);
+        assert.equal(result.afterCancel, result.minimumZoom);
+      } finally {
+        if (engine !== chromium) await touchBrowser.close();
+      }
+    });
 }
 
 test('wheel movement follows screen pixels at any page size or zoom, including fractional diagonal input', async t => {

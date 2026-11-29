@@ -32,7 +32,7 @@ import { NodeType } from '../../item/NodeType.js';
 import { SetDesignItemsAction } from '../../services/undoService/transactionItems/SetDesignItemsAction.js';
 import { filterChildPlaceItems } from '../../helper/LayoutHelper.js';
 import { ChangeGroup } from '../../services/undoService/ChangeGroup.js';
-import { TouchGestureHelper } from '../../helper/TouchGestureHelper.js';
+import { TouchGestureHelper, type TouchZoomDetail } from '../../helper/TouchGestureHelper.js';
 import { stylesheetFromString } from '../../helper/StylesheetHelper.js';
 import { AbstractStylesheetService } from '../../services/stylesheetService/AbstractStylesheetService.js';
 import { addPolyfill as addBoxQuadsPolyfill } from '../../helper/getBoxQuads.js';
@@ -920,9 +920,17 @@ export class DesignerCanvas extends BaseCustomWebComponentLazyAppend implements 
       this.clickOverlay.addEventListener(EventNames.DblClick, this._onDblClick, { capture: true, signal });
       this.clickOverlay.addEventListener(EventNames.Wheel, this._onWheel, { signal });
       //@ts-ignore
-      this.clickOverlay.addEventListener('zoom', (e: CustomEvent) => {
+      this.clickOverlay.addEventListener('zoom', (e: CustomEvent<TouchZoomDetail>) => {
         if (!this.instanceServiceContainer) return;
-        this.zoomFactor = this.zoomFactor + (e.detail.diff / 10);
+        const { scale, center, previousCenter } = e.detail;
+        const zoom = Math.max(0.02, Math.min(100, this.zoomFactor * scale));
+        const ratio = zoom / this.zoomFactor;
+        const offset = this.canvasOffsetUnzoomed;
+        const origin = this.outerRect;
+        this.setViewport(zoom, {
+          x: (center.x - origin.x - (previousCenter.x - origin.x - offset.x) * ratio) / zoom,
+          y: (center.y - origin.y - (previousCenter.y - origin.y - offset.y) * ratio) / zoom
+        });
       }, { signal });
       //@ts-ignore
       this.clickOverlay.addEventListener('pan', (e: CustomEvent) => {

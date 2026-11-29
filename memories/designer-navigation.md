@@ -12,6 +12,11 @@ navigation, document detachment and disconnection.
 Toolbar zoom steps are proportional too, with finer steps during a held press.
 Panning alone retains smoothing; zoom direction reversals take effect next frame.
 
+Touchscreen pinches use the ratio of successive finger separations and keep the
+same drawing point under the moving midpoint. Apply scale and translation
+together, using the positive wheel zoom range. Classify two-finger panning by
+midpoint movement so asymmetric pinches can still zoom.
+
 Scrollbar arrows use screen distances, track clicks use the visible viewport,
 and thumb sizes reflect the viewport/navigation range. Keep scrollbar dragging
 direct and preserve the untouched axis. The existing symmetric workspace range
