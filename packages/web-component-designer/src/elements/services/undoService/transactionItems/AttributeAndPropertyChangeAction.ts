@@ -13,6 +13,7 @@ export class AttributeAndPropertyChangeAction implements ITransactionItem {
     this.propertyName = propertyName;
     this.newValue = newValue;
     this.oldValue = oldValue;
+    this.oldAttributeValue = designItem.getAttribute(attributeName) ?? null;
   }
 
   title?: string;
@@ -22,31 +23,24 @@ export class AttributeAndPropertyChangeAction implements ITransactionItem {
   }
 
   undo(): IContentChanged[] | null {
-    this.designItem.element[this.propertyName] = this.oldValue;
-    if (this.oldValue == null) {
-      this.designItem._withoutUndoRemoveAttribute(this.attributeName);
-      return [{ changeType: 'changed', designItems: this.affectedItems, type: 'attribute', name: this.attributeName, oldValue: this.newValue, newValue: null }];
-    } else {
-      let val = this.oldValue;
-      if (typeof this.oldValue !== 'string')
-        val = this.oldValue.toString();
-      this.designItem._withoutUndoSetAttribute(<string>this.attributeName, val);
-      return [{ changeType: 'changed', designItems: this.affectedItems, type: 'attribute', name: this.attributeName, oldValue: this.newValue, newValue: val }];
-    }
+    return this.apply(this.oldValue, this.oldAttributeValue, this.newAttributeValue);
   }
 
   do(): IContentChanged[] | null {
-    this.designItem.element[this.propertyName] = this.newValue;
-    if (this.newValue == null) {
-      this.designItem._withoutUndoRemoveAttribute(<string>this.attributeName);
-      return [{ changeType: 'changed', designItems: this.affectedItems, type: 'attribute', name: this.attributeName, oldValue: this.newValue, newValue: null }];
-    } else {
-      let val = this.newValue;
-      if (typeof this.newValue !== 'string')
-        val = this.newValue.toString();
-      this.designItem._withoutUndoSetAttribute(<string>this.attributeName, val);
-      return [{ changeType: 'changed', designItems: this.affectedItems, type: 'attribute', name: this.attributeName, oldValue: this.oldValue, newValue: val }];
-    }
+    return this.apply(this.newValue, this.newAttributeValue, this.oldAttributeValue);
+  }
+
+  private get newAttributeValue(): string | null {
+    return this.newValue == null ? null : this.newValue.toString();
+  }
+
+  private apply(propertyValue: any, attributeValue: string | null, previousAttributeValue: string | null): IContentChanged[] {
+    this.designItem.element[this.propertyName] = propertyValue;
+    if (attributeValue === null)
+      this.designItem._withoutUndoRemoveAttribute(this.attributeName);
+    else
+      this.designItem._withoutUndoSetAttribute(this.attributeName, attributeValue);
+    return [{ changeType: 'changed', designItems: this.affectedItems, type: 'attribute', name: this.attributeName, oldValue: previousAttributeValue, newValue: attributeValue }];
   }
 
   public designItem: IDesignItem;
@@ -54,6 +48,7 @@ export class AttributeAndPropertyChangeAction implements ITransactionItem {
   public propertyName: any;
   public newValue: any;
   public oldValue: any;
+  private readonly oldAttributeValue: string | null;
 
   mergeWith(other: ITransactionItem) {
     if (other instanceof AttributeAndPropertyChangeAction && this.designItem === other.designItem && this.attributeName === other.attributeName && this.propertyName === other.propertyName) {
