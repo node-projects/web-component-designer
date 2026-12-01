@@ -326,7 +326,7 @@ export class PointerTool implements ITool {
                 designerCanvas.extensionManager.refreshExtension(dragItem, ExtensionType.ContainerDrag);
               }
 
-              const canLeave = currentContainerService.canLeave(this._actionStartedDesignItem.parent, this._actionStartedDesignItems);
+              const canLeave = currentContainerService.canLeave(this._actionStartedDesignItem.parent, this._actionStartedDesignItems, event);
 
               let newContainerElementDesignItem: IDesignItem = null;
               let newContainerService: IPlacementService = null;
@@ -543,11 +543,12 @@ export class PointerTool implements ITool {
     }
   }
 
-  static FindPossibleContainer(designItem: IDesignItem, designItems: IDesignItem[], event: IPoint): [newContainerElementDesignItem: IDesignItem, newContainerService: IPlacementService] {
+  static FindPossibleContainer(designItem: IDesignItem, designItems: IDesignItem[], event: IPoint | MouseEvent): [newContainerElementDesignItem: IDesignItem, newContainerService: IPlacementService] {
     let newContainerElementDesignItem: IDesignItem = null;
     let newContainerService: IPlacementService = null;
 
     const designerCanvas = designItem.instanceServiceContainer.designerCanvas;
+    const pointerEvent = 'clientX' in event ? event : undefined;
     const elementsFromPoint = designerCanvas.elementsFromPoint(event.x, event.y);
     elementsFromPoint.push(designerCanvas.rootDesignItem.element);
     for (let e of elementsFromPoint) {
@@ -560,7 +561,7 @@ export class PointerTool implements ITool {
         const containerStyle = getComputedStyle(newContainerElementDesignItem.element);
         newContainerService = designerCanvas.serviceContainer.getLastServiceWhere('containerService', x => x.serviceForContainer(newContainerElementDesignItem, containerStyle, designItem));
         if (newContainerService) {
-          if (newContainerService.canEnter(newContainerElementDesignItem, designItems)) {
+          if (newContainerService.canEnter(newContainerElementDesignItem, designItems, pointerEvent)) {
             break;
           } else {
             newContainerElementDesignItem = null;
@@ -576,7 +577,7 @@ export class PointerTool implements ITool {
         const containerStyle = getComputedStyle(newContainerElementDesignItem.element);
         newContainerService = designerCanvas.serviceContainer.getLastServiceWhere('containerService', x => x.serviceForContainer(newContainerElementDesignItem, containerStyle, designItem));
         if (newContainerService) {
-          if (newContainerService.canEnter(newContainerElementDesignItem, designItems)) {
+          if (newContainerService.canEnter(newContainerElementDesignItem, designItems, pointerEvent)) {
             break;
           } else {
             newContainerElementDesignItem = null;

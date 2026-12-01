@@ -22,7 +22,7 @@ export function getPossiblePlacementTarget(designerCanvas: IDesignerCanvas, even
       newContainerService = designerCanvas.serviceContainer.getLastServiceWhere('containerService', x => x.serviceForContainer(newContainerElementDesignItem, containerStyle));
       if (newContainerService) {
         //TODO: Maybe the check for SVG Element should be in "canEnterByDrop"?
-        if (designItems && newContainerService.canEnter(newContainerElementDesignItem, designItems) && !(newContainerElementDesignItem.element instanceof newContainerElementDesignItem.window.SVGElement)) {
+        if (designItems && newContainerService.canEnter(newContainerElementDesignItem, designItems, event) && !(newContainerElementDesignItem.element instanceof newContainerElementDesignItem.window.SVGElement)) {
           break;
         } else if (!designItems && newContainerService.isEnterableContainer(newContainerElementDesignItem) && !(newContainerElementDesignItem.element instanceof newContainerElementDesignItem.window.SVGElement)) {
           break;
