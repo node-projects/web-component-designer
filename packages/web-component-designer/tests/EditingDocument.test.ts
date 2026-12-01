@@ -87,6 +87,8 @@ test('preserves identity, DOM and history through visible editing and repeated a
     expect(root.firstChild).toBe(item);
     expect(item.node).toBe(node);
     expect(node.isConnected).toBe(true);
+    if (i === 0) view.designerCanvas.setViewport(2, { x: 10, y: 20 });
+    expect(view.designerCanvas.overlayLayer.style.transform).toBe('scale(2) translate(10px, 20px)');
     item.setAttribute('title', 'visible');
     expect(view.detachDocument()).toBe(doc);
     expect(node.isConnected).toBe(false);
@@ -129,6 +131,32 @@ test('code edits commit before programmatic access and empty replacements can be
   await container.dispose();
   expect(doc.isDisposed).toBe(false);
   await doc.dispose();
+});
+
+test('attaching a document defers serialization until its code is shown', async () => {
+  const service = services();
+  const initial = new EditingDocument(service);
+  const next = new EditingDocument(service);
+  await next.loadHtml('<div id="next"></div>');
+  const container = new DocumentContainer(service, initial);
+  document.body.appendChild(container);
+  await container.whenReady();
+  const getHtml = jest.spyOn(next, 'getHtml');
+  const commit = jest.spyOn(next, 'commitPendingChanges');
+
+  await container.detachDocument();
+  await container.attachDocument(next);
+  expect(getHtml).not.toHaveBeenCalled();
+  expect(commit).toHaveBeenCalledTimes(1);
+  container.currentView = 'code';
+  expect(getHtml).toHaveBeenCalledWith(true);
+  expect(container.codeView.getText()).toContain('id="next"');
+
+  await container.attachDocument(initial);
+  expect(container.codeView.getText()).toBe('');
+  await container.dispose();
+  await initial.dispose();
+  await next.dispose();
 });
 
 test('failed code commits preserve valid items, history and pending text and can be retried', async () => {

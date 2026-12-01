@@ -785,6 +785,8 @@ export class DesignerCanvas extends BaseCustomWebComponentLazyAppend implements 
       }));
     }
     this.overlayLayer = new OverlayLayerView(serviceContainer);
+    this.overlayLayer.style.transform = this._canvasContainer.style.transform;
+    this.overlayLayer.style.transformOrigin = this._canvasContainer.style.transformOrigin;
     this.overlayLayer.style.pointerEvents = 'none';
     this.overlayLayer.style.setProperty('margin', '0', 'important');
     this.overlayLayer.style.setProperty('padding', '0', 'important');

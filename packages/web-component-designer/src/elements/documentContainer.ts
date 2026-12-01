@@ -64,16 +64,22 @@ export class DocumentContainer extends BaseCustomWebComponentLazyAppend implemen
   }
 
   async attachDocument(document: EditingDocument) {
-    await document.commitPendingChanges();
-    if (this._document === document) return;
-    if (this._document) await this.detachDocument();
+    if (this._document === document) return this.commitPendingChanges();
+    if (this._document) {
+      // Keep the current view intact if the incoming source fails to parse.
+      await document.commitPendingChanges();
+      await this.detachDocument();
+    }
     await this.designerView.attachDocument(document);
     this._document = document;
     this._ownsDocument = false;
     this._initialLoad = Promise.resolve();
     this.bindDocument();
-    this._content = document.getHtml(true);
-    this.codeView.update(this._content, this.instanceServiceContainer);
+    // Leaving the designer tab already writes fresh HTML and source positions.
+    if (this.currentView !== 'designer') {
+      this._content = document.getHtml(true);
+      this.codeView.update(this._content, this.instanceServiceContainer);
+    }
   }
 
   async detachDocument(): Promise<EditingDocument> {
