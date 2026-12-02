@@ -492,6 +492,28 @@ function getBoxQuadsInternal(node, options) {
             if (boxQuadsCache) boxQuadsCache.set(key, tQuad);
             return tQuad;
         }
+        if (relativeTo === viewportRoot && originalElementAndAllParentsMultipliedMatrix.is2D) {
+            // Recover the local dimensions from the transformed Range bounds.
+            // Unlike offsets from the parent, the bounds include inline alignment,
+            // glyph metrics and fractional positions.
+            const { a, b, c, d } = originalElementAndAllParentsMultipliedMatrix;
+            const absA = Math.abs(a), absB = Math.abs(b), absC = Math.abs(c), absD = Math.abs(d);
+            const det = absA * absD - absB * absC;
+            if (Math.abs(det) > 1e-6) {
+                const width = Math.max(0, (absD * textBoundingRect.width - absC * textBoundingRect.height) / det);
+                const height = Math.max(0, (absA * textBoundingRect.height - absB * textBoundingRect.width) / det);
+                const x = textBoundingRect.left - Math.min(0, a * width) - Math.min(0, c * height);
+                const y = textBoundingRect.top - Math.min(0, b * width) - Math.min(0, d * height);
+                const quads = [new DOMQuad(
+                    new DOMPoint(x, y),
+                    new DOMPoint(x + a * width, y + b * width),
+                    new DOMPoint(x + a * width + c * height, y + b * width + d * height),
+                    new DOMPoint(x + c * height, y + d * height),
+                )];
+                if (boxQuadsCache) boxQuadsCache.set(key, quads);
+                return quads;
+            }
+        }
         const { width: tw, height: th } = _getTextNodeSize(originalElementAndAllParentsMultipliedMatrix, textBoundingRect, node);
         const is2Dt = originalElementAndAllParentsMultipliedMatrix.is2D;
         const tCorners = [
