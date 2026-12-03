@@ -25,6 +25,10 @@ allows panning around the design surface. Update thumb geometry after resizing.
 DesignerCanvas.setViewport applies zoom and translation together with one
 transform/geometry refresh and notification. Use it when both values change.
 
+Designer panels that unbind from a document must drop their disposed subscription
+handles. Those handles can still retain the event source and its canvas. A
+miniature preview that finishes after unbinding must leave the panel empty.
+
 Run `node --test packages/web-component-designer/tests/DesignerNavigation.browser.mjs`
 for browser input, painted geometry, anchoring and cancellation checks. Existing
 `DesignerZoom.test.ts` retains centered toolbar zoom and button-repeat coverage.

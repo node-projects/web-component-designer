@@ -12,8 +12,9 @@ before(async () => {
     absWorkingDir: root,
     stdin: { contents: `
       import * as core from './src/index.ts';
+      import { MiniatureView } from './src/elements/widgets/miniatureView/miniatureView.ts';
       import { CssParserStylesheetService } from '../web-component-designer-stylesheetservice-css-parser/src/service/stylesheetservice/CssParserStylesheetService.ts';
-      window.fixture = { core, CssParserStylesheetService };
+      window.fixture = { core, CssParserStylesheetService, MiniatureView };
     `, resolveDir: root },
     alias: { '@node-projects/web-component-designer': root + '/src/index.ts' },
     bundle: true, write: false, format: 'iife', platform: 'browser',
@@ -23,6 +24,58 @@ before(async () => {
   browsers.push(await firefox.launch({ firefoxUserPrefs: { 'layout.css.getBoxQuads.enabled': true } }));
 });
 after(async () => { await Promise.all(browsers.map(browser => browser.close())); });
+
+test('detaching a miniature view releases its subscriptions and discards an in-flight preview', async () => {
+  const page = await browsers[0].newPage();
+  try {
+    await page.setContent('<!doctype html><body></body>');
+    await page.addScriptTag({ content: bundle });
+    const result = await page.evaluate(async () => {
+      const { MiniatureView } = window.fixture;
+      const view = new MiniatureView();
+      document.body.append(view);
+      let disposed = 0;
+      const event = { on: () => ({ dispose: () => disposed++ }) };
+      const root = document.createElement('div');
+      root.attachShadow({ mode: 'open' });
+      let startPreview;
+      const rendering = new Promise(resolve => startPreview = resolve);
+      let finishPreview;
+      const firstPreview = new Promise(resolve => finishPreview = resolve);
+      const container = provideMiniatureView => ({
+        onContentChanged: event,
+        designerCanvas: {
+          onZoomFactorChanged: event,
+          rootDesignItem: { element: root },
+          designerPixelSize: { width: 100, height: 100 },
+          canvasOffset: { x: 0, y: 0 },
+          zoomFactor: 1,
+          serviceContainer: { miniatureViewService: { provideMiniatureView } },
+        },
+      });
+      view.instanceServiceContainer = container(() => { startPreview(); return firstPreview; });
+      await rendering;
+      view.instanceServiceContainer = null;
+      finishPreview(document.createElement('span'));
+      await firstPreview;
+      const cleared = view._innerShadow.childNodes.length === 0;
+      const released = !view._contentChangedHandler && !view._zoomFactorChangedHandler;
+
+      let resume;
+      const restarted = new Promise(resolve => resume = resolve);
+      view.instanceServiceContainer = container(() => {
+        const preview = document.createElement('span');
+        preview.textContent = 'New preview';
+        resume();
+        return preview;
+      });
+      await restarted;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      return { cleared, released, disposed, preview: view._innerShadow.textContent };
+    });
+    assert.deepEqual(result, { cleared: true, released: true, disposed: 2, preview: 'New preview' });
+  } finally { await page.close(); }
+});
 
 test('selection extensions share geometry reads and later selections observe layout changes', async () => {
   const page = await browsers[0].newPage();

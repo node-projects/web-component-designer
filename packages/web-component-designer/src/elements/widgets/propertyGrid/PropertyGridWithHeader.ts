@@ -237,6 +237,7 @@ export class PropertyGridWithHeader extends BaseCustomWebComponentLazyAppend {
     const currentContainer = value;
     this._instanceServiceContainer = currentContainer;
     this._selectionChangedHandler?.dispose();
+    this._selectionChangedHandler = undefined;
     if (currentContainer) {
       this._selectionChangedHandler = currentContainer.selectionService.onSelectionChanged.on(async e => {
         this.propertyGrid.instanceServiceContainer = currentContainer;
@@ -261,6 +262,7 @@ export class PropertyGridWithHeader extends BaseCustomWebComponentLazyAppend {
   }
 
   private async _refreshHeaderForCurrentSelection(currentContainer: InstanceServiceContainer) {
+    if (currentContainer !== this._instanceServiceContainer) return;
     if (!currentContainer?.selectionService?.primarySelection || currentContainer.selectionService.primarySelection?.isRootItem) {
       this._configButton.style.display = 'none';
 
@@ -281,6 +283,7 @@ export class PropertyGridWithHeader extends BaseCustomWebComponentLazyAppend {
     this._content.disabled = false;
 
     const srv = await this.serviceContainer?.getLastServiceWhereAsync('configUiService', x => x.hasConfigUi(currentContainer.selectionService.primarySelection));
+    if (currentContainer !== this._instanceServiceContainer) return;
     if (srv) {
       this._configButton.style.display = 'block';
     } else {

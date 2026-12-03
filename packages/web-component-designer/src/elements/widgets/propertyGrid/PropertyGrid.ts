@@ -122,6 +122,8 @@ export class PropertyGrid extends BaseCustomWebComponentLazyAppend {
     this._instanceServiceContainer = value;
     this._selectionChangedHandler?.dispose()
     this._contentChangedHandler?.dispose()
+    this._selectionChangedHandler = undefined;
+    this._contentChangedHandler = undefined;
     if (this._instanceServiceContainer) {
       this._selectionChangedHandler = this._instanceServiceContainer.selectionService.onSelectionChanged.on(e => {
         this.selectedItems = e.selectedElements;

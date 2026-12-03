@@ -101,21 +101,31 @@ export class MiniatureView extends BaseCustomWebComponentConstructorAppend imple
   }
 
   private async _reRender() {
-    if (this._instanceServiceContainer) {
-      const designerCanvas = this._instanceServiceContainer?.designerCanvas;
-      this._innerShadow.adoptedStyleSheets = [...designerCanvas.rootDesignItem.element.shadowRoot.adoptedStyleSheets];
+    const container = this._instanceServiceContainer;
+    try {
+      if (!container) return;
+      const designerCanvas = container.designerCanvas;
+      const miniatureViewContent = await designerCanvas.serviceContainer.miniatureViewService.provideMiniatureView(designerCanvas);
+      if (container !== this._instanceServiceContainer) return;
 
+      this._innerShadow.adoptedStyleSheets = [...designerCanvas.rootDesignItem.element.shadowRoot.adoptedStyleSheets];
       const pixelSize = designerCanvas.designerPixelSize;
       this._maxX = pixelSize.width;
       this._maxY = pixelSize.height;
 
-      const miniatureViewContent = await this._instanceServiceContainer.designerCanvas.serviceContainer.miniatureViewService.provideMiniatureView(designerCanvas);
       this._innerShadow.replaceChildren(miniatureViewContent);
-      
       this._reSize();
       this._reDrawRect();
+    } finally {
       this._reRenderFlag = false;
+      if (this._instanceServiceContainer && container !== this._instanceServiceContainer) this._scheduleRender();
     }
+  }
+
+  private _scheduleRender() {
+    if (this._reRenderFlag) return;
+    this._reRenderFlag = true;
+    setTimeout(() => this._reRender(), 50);
   }
 
   private _reDrawRect() {
@@ -144,7 +154,7 @@ export class MiniatureView extends BaseCustomWebComponentConstructorAppend imple
     e.preventDefault();
   }
 
-  private _onMouseUp(e: MouseEvent) {
+  private _onMouseUp() {
     this._isDragging = false;
     window.removeEventListener('mousemove', this._boundMouseMove);
     window.removeEventListener('mouseup', this._boundMouseUp);
@@ -171,8 +181,11 @@ export class MiniatureView extends BaseCustomWebComponentConstructorAppend imple
   }
 
   public set instanceServiceContainer(value: InstanceServiceContainer) {
-    this._contentChangedHandler?.dispose()
+    this._contentChangedHandler?.dispose();
     this._zoomFactorChangedHandler?.dispose();
+    this._contentChangedHandler = undefined;
+    this._zoomFactorChangedHandler = undefined;
+    if (this._isDragging) this._onMouseUp();
     this._instanceServiceContainer = value;
     if (this._instanceServiceContainer) {
       this._zoomFactorChangedHandler = (<DesignerCanvas>this._instanceServiceContainer.designerCanvas).onZoomFactorChanged.on(() => {
@@ -181,17 +194,12 @@ export class MiniatureView extends BaseCustomWebComponentConstructorAppend imple
       this._contentChangedHandler = this._instanceServiceContainer.onContentChanged.on(e => {
         const canvas = this._instanceServiceContainer.designerCanvas;
         if (canvas.serviceContainer.miniatureViewService.shouldRefresh?.(canvas, e) === false) return;
-        if (this._reRenderFlag === false) {
-          this._reRenderFlag = true;
-          setTimeout(() => this._reRender(), 50);
-        }
+        this._scheduleRender();
       });
-      if (this._reRenderFlag === false) {
-        this._reRenderFlag = true;
-        setTimeout(() => this._reRender(), 50);
-      }
+      this._scheduleRender();
     } else {
       this._innerShadow.innerHTML = "";
+      this._innerShadow.adoptedStyleSheets = [];
     }
   }
 }
