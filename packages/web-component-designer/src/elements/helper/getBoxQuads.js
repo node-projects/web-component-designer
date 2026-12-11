@@ -379,12 +379,7 @@ function getBoxQuadsInternal(node, options) {
 
         const convertViewportRectToRelativeQuad = (rect) => {
             if (relativeTo === viewportRoot) {
-                return new DOMQuad(
-                    new DOMPoint(rect.x, rect.y),
-                    new DOMPoint(rect.x + rect.width, rect.y),
-                    new DOMPoint(rect.x + rect.width, rect.y + rect.height),
-                    new DOMPoint(rect.x, rect.y + rect.height),
-                );
+                return orientedViewportQuad(rect, originalElementAndAllParentsMultipliedMatrix);
             }
 
             const rectInViewportRoot = new DOMRect(
@@ -597,12 +592,7 @@ function getBoxQuadsInternal(node, options) {
         && Math.abs(originalElementAndAllParentsMultipliedMatrix.c) < 1e-10
     ) {
         const rect = node.getBoundingClientRect();
-        const viewportQuad = [new DOMQuad(
-            new DOMPoint(rect.x, rect.y),
-            new DOMPoint(rect.x + rect.width, rect.y),
-            new DOMPoint(rect.x + rect.width, rect.y + rect.height),
-            new DOMPoint(rect.x, rect.y + rect.height),
-        )];
+        const viewportQuad = [orientedViewportQuad(rect, originalElementAndAllParentsMultipliedMatrix)];
         if (boxQuadsCache) boxQuadsCache.set(key, viewportQuad);
         return viewportQuad;
     }
@@ -703,6 +693,18 @@ function getBoxQuadsInternal(node, options) {
     if (boxQuadsCache)
         boxQuadsCache.set(key, quad);
     return quad;
+}
+
+// Axis-aligned bounds lose the local corner order under reflections and half turns.
+function orientedViewportQuad(rect, matrix) {
+    const x0 = matrix.a < 0 ? rect.right : rect.left;
+    const x1 = matrix.a < 0 ? rect.left : rect.right;
+    const y0 = matrix.d < 0 ? rect.bottom : rect.top;
+    const y1 = matrix.d < 0 ? rect.top : rect.bottom;
+    return new DOMQuad(
+        new DOMPoint(x0, y0), new DOMPoint(x1, y0),
+        new DOMPoint(x1, y1), new DOMPoint(x0, y1),
+    );
 }
 
 function finishQuadRelativeToTarget(quad, node, relativeTo, iframes, resolveFixedThroughViewport, box) {
